@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mantrimandal — AI Mukhiya & GitHub Control</title>
+<style>
+:root{--bg:#f3f4fb;--card:#fff;--ink:#171a3d;--line:#dde0f0;--go:#4a3fd1;--soft:#ecebfd;--bad:#d93025;--ok:#1e8e3e;--user-msg:#4a3fd1;--bot-msg:#ffffff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1126;--card:#191c3a;--ink:#eceeff;--line:#2e335c;--go:#7569f0;--soft:#262a55;--bad:#f28b82;--ok:#81c995;--user-msg:#5b50d6;--bot-msg:#1f2347}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:760px;padding:0 14px 96px;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 0;position:sticky;top:0;background:var(--bg);z-index:15}
+h1{margin:0;font-size:20px}h1::before{content:"👑 "}
+h3{margin:0 0 8px;font-size:16px}
+section{background:var(--card);border-radius:18px;padding:15px;margin-bottom:12px;border:1px solid var(--line)}
+input,textarea,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:10px 12px;width:100%;margin-top:8px}
+button{background:var(--soft);border:0;font-weight:600;cursor:pointer}
+button.main{background:var(--go);color:#fff}
+button.danger{background:var(--bad);color:#fff}
+button.sm{padding:6px 10px;font-size:12px;width:auto;margin-top:0}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+input[type=checkbox]{width:auto;margin-right:6px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:3px;padding:7px 6px calc(7px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);z-index:20}
+nav button{margin:0;background:none;font-size:11.5px;padding:9px 2px}
+nav button.on{background:var(--go);color:#fff}
+#log p{background:var(--card);border-radius:12px;padding:11px;white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid var(--go);margin:8px 0}
+iframe{display:block;width:100%;height:460px;border:1px solid var(--line);border-radius:16px;background:#fff;margin:10px auto}
+iframe.phone{width:360px;max-width:100%}
+.item-list{display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:260px;overflow-y:auto}
+.item-row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg);padding:8px 10px;border-radius:10px;border:1px solid var(--line);font-size:13px}
+.item-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;background:var(--soft);font-weight:700}
+
+/* Chat UI Styles */
+.chat-ctrl-bar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.chat-ctrl-bar select{margin:0;flex:1;font-weight:600}
+.chat-ctrl-bar button{margin:0;flex-shrink:0}
+.chat-wrap{display:flex;flex-direction:column;height:calc(100vh - 195px);min-height:380px;background:var(--card);border-radius:20px;border:1px solid var(--line);overflow:hidden}
+.chat-top{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--soft)}
+.chat-box{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:84%;padding:10px 14px;border-radius:16px;font-size:14.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 3px rgba(0,0,0,0.08)}
+.msg.user{align-self:flex-end;background:var(--user-msg);color:#fff;border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:var(--bot-msg);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg .meta{display:block;font-size:10px;opacity:0.7;margin-top:4px}
+.chat-bar{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line);background:var(--card);align-items:flex-end}
+.chat-bar textarea{margin:0;resize:none;max-height:110px;border-radius:14px;padding:10px 12px}
+.chat-bar button{margin:0;width:44px;height:44px;padding:0;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:18px}
+#appToast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 18px;border-radius:24px;font-size:13px;z-index:99;box-shadow:0 4px 16px rgba(0,0,0,0.25);transition:opacity .3s;max-width:90%;text-align:center;pointer-events:none;opacity:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="appToast" aria-live="assertive"></div>
+
+<div id="lock" style="position:fixed;inset:0;z-index:30;background:var(--bg);padding:70px 20px" hidden>
+  <section style="max-width:440px;margin:0 auto">
+    <h3>👑 Cloud Password Daalein</h3>
+    <input id="lpass" type="password" autocomplete="current-password" placeholder="Supabase Password">
+    <button id="open" class="main">Login aur Kholo</button>
+    <p id="lmsg" style="font-size:13px"></p>
+    <button id="skip">Bina login chalayein</button>
+  </section>
+</div>
+
+<header>
+  <h1>Mantrimandal</h1>
+  <div style="text-align:right">
+    <small id="activeRepoBadge" class="badge">No Repo</small><br>
+    <small id="count" style="font-size:11px;opacity:.8"></small>
+  </div>
+</header>
+
+<!-- TAB 0: MUKHIYA CHAT (GEMINI-STYLE ASSISTANT UI) -->
+<div data-tab="0">
+  <div class="chat-ctrl-bar">
+    <button id="newChatBtn" class="sm main" title="Nayi chat shuru karein">➕ New Chat</button>
+    <select id="chatSessionSelect" aria-label="Purani chat chunein"></select>
+    <button id="delChatBtn" class="sm danger" title="Current chat delete karein">🗑️</button>
+  </div>
+  <div class="chat-wrap">
+    <div class="chat-top">
+      <div>
+        <b id="chatHeaderTitle" style="font-size:14px">👑 Pradhan Mukhiya</b>
+        <div id="chatSyncState" style="font-size:11px;opacity:.75">Cloud Memory Ready</div>
+      </div>
+      <button id="clearChatBtn" class="sm" title="Is session ke messages saaf karein">🧹 Clear Messages</button>
+    </div>
+    <div id="chatBox" class="chat-box" aria-live="polite"></div>
+    <div class="chat-bar">
+      <button id="chatMic" title="Bolkar likhein">🎤</button>
+      <textarea id="chatInput" rows="1" placeholder="Mukhiya se baat karein ya order dein..."></textarea>
+      <button id="chatSend" class="main" title="Bhejein">➤</button>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 1: BANAO (DIRECT WORKSPACE & PREVIEW) -->
+<div data-tab="1" hidden>
+  <section>
+    <label style="display:block"><input type="checkbox" id="auto" checked>👑 Pradhan khud mantri aur skill chune</label>
+    <div class="row">
+      <select id="agent" aria-label="Mantri chunein"></select>
+      <select id="project" aria-label="Project chunein"></select>
+    </div>
+    <textarea id="task" rows="4" placeholder="Direct kaam likhein..."></textarea>
+    <div class="row">
+      <button id="mic">🎤 Bolkar likhein</button>
+      <label style="margin-top:8px;font-size:13px"><input type="checkbox" id="big">Pehle plan dikhao</label>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <label style="font-size:13px"><input type="checkbox" id="autogit" checked>🚀 Kaam bante hi GitHub par save karo</label>
+      <label style="font-size:13px"><input type="checkbox" id="useRepoCtx" checked>📂 Repo files context</label>
+    </div>
+    <button id="run" class="main">Kaam shuru karo</button>
+  </section>
+
+  <div id="log" aria-live="polite"></div>
+  <button id="yes" class="main" hidden>Plan theek hai, banao</button>
+  <iframe id="view" sandbox="allow-scripts" title="Preview" hidden></iframe>
+
+  <section id="after" hidden>
+    <div class="row">
+      <button id="size">📱 / 💻</button>
+      <button id="undo">↩️ Undo</button>
+      <button id="good">👍 Yaad rakho</button>
+    </div>
+    <textarea id="fix" rows="2" placeholder="Kya badalna ya theek karna hai?"></textarea>
+    <button id="change" class="main">Badlav karo</button>
+    <div class="row">
+      <button id="copy">📋 Copy</button>
+      <button id="dl">⬇️ Download</button>
+      <button id="push" class="main">🚀 GitHub Push</button>
+    </div>
+  </section>
+</div>
+
+<!-- TAB 2: GITHUB CONTROL CENTER -->
+<div data-tab="2" hidden>
+  <section>
+    <h3>🐙 1. Repositories Manager</h3>
+    <div class="row">
+      <select id="ghRepoList"><option value="">-- Repos load karein --</option></select>
+      <button id="ghRefreshRepos" class="sm">🔄 Refresh</button>
+    </div>
+    <div class="row">
+      <input id="ghNewRepoName" placeholder="Nayi repo ka naam (jaise: my-3d-game)">
+      <select id="ghNewRepoPriv" style="max-width:115px">
+        <option value="false">Public</option>
+        <option value="true">Private</option>
+      </select>
+    </div>
+    <div class="row">
+      <button id="ghCreateRepo" class="main">➕ Nayi Repo Banao</button>
+      <button id="ghEnablePages">🌐 GitHub Pages ON</button>
+    </div>
+    <p id="ghPagesUrl" style="font-size:13px;margin:8px 0 0;word-break:break-all"></p>
+  </section>
+
+  <section>
+    <h3>🌿 2. Branch Control</h3>
+    <div class="row">
+      <select id="ghBranchList"><option value="main">main</option></select>
+      <input id="ghNewBranch" placeholder="Nayi branch (jaise: test-v2)">
+      <button id="ghCreateBranch" class="sm">Branch Banao</button>
+    </div>
+  </section>
+
+  <section>
+    <h3>📂 3. Repo Files & Folder Explorer</h3>
+    <div class="row">
+      <input id="ghPathFilter" placeholder="Folder path (khali = root)" value="">
+      <button id="ghLoadTree" class="sm main">Files Dekho</button>
+    </div>
+    <div id="ghFileList" class="item-list"></div>
+    <div id="ghFileViewer" hidden style="margin-top:10px">
+      <b id="ghViewingName" style="font-size:13px"></b>
+      <textarea id="ghFileContent" rows="8" style="font-family:monospace;font-size:12px"></textarea>
+      <div class="row">
+        <button id="ghSaveEditedFile" class="main">💾 File Update Karo</button>
+        <button id="ghSendToAI">🤖 AI se Edit Karwao</button>
+        <button id="ghCloseViewer">Band</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h3>📦 4. 3D Model (.glb) / Image Uploader</h3>
+    <input id="ghAssetFolder" value="assets" placeholder="Folder ka naam (jaise: assets ya models)">
+    <input id="ghAssetFile" type="file" multiple>
+    <button id="ghUploadAsset" class="main">⬆️ Seedhe GitHub Par Upload Karo</button>
+  </section>
+
+  <section>
+    <h3>🕒 5. Commit History & Rollback</h3>
+    <button id="ghLoadCommits">📜 Pichhle Commits Dekho</button>
+    <div id="ghCommitList" class="item-list"></div>
+  </section>
+
+  <section>
+    <h3>📌 6. GitHub Issues (Project To-Do)</h3>
+    <div class="row">
+      <input id="ghIssueTitle" placeholder="Naya bug ya task likhein">
+      <button id="ghAddIssue" class="sm main">Issue Jodo</button>
+    </div>
+    <button id="ghLoadIssues">Issues Dekho</button>
+    <div id="ghIssueList" class="item-list"></div>
+  </section>
+
+  <section style="border-color:var(--bad)">
+    <h3 style="color:var(--bad)">⚠️ Danger Zone</h3>
+    <button id="ghDeleteRepo" class="danger">🗑️ Chuni Hui Repo Delete Karein</button>
+  </section>
+</div>
+
+<!-- TAB 3: MANTRI & SKILLS -->
+<div data-tab="3" hidden>
+  <section>
+    <h3>🤖 Chune Hue Mantri Ko Badlein</h3>
+    <input id="name" placeholder="Naam">
+    <textarea id="role" rows="4" placeholder="Kaam aur niyam"></textarea>
+    <div id="ticks"></div>
+    <textarea id="lessons" rows="3" placeholder="Sabak (har line mein ek)"></textarea>
+    <div class="row">
+      <button id="save" class="main">Save</button>
+      <button id="new">Naya</button>
+      <button id="del">Hatao</button>
+    </div>
+  </section>
+  <section>
+    <h3>⚡ Nayi Skill Jodein</h3>
+    <input id="sname" placeholder="Skill ka naam">
+    <textarea id="stext" rows="3" placeholder="Skill ke niyam"></textarea>
+    <button id="sadd" class="main">Skill jodo</button>
+  </section>
+  <section>
+    <h3>📁 Local Projects</h3>
+    <input id="pname" placeholder="Project ka naam">
+    <div class="row">
+      <button id="padd" class="main">Banao</button>
+      <button id="pdel">Hatao</button>
+    </div>
+  </section>
+</div>
+
+<!-- TAB 4: SETTINGS -->
+<div data-tab="4" hidden>
+  <section>
+    <h3>🐙 GitHub Connection</h3>
+    <input id="repo" placeholder="Default Repo: username/repo">
+    <input id="token" type="password" placeholder="GitHub Token (ghp_...)" autocomplete="off">
+    <small style="opacity:.75;display:block;margin-top:6px">Token mein 'repo' aur 'delete_repo' scope hone par saare features chalenge.</small>
+  </section>
+  <section>
+    <h3>☁️ Cloud Dimaag (Supabase)</h3>
+    <input id="surl" placeholder="Project URL: https://xxxx.supabase.co">
+    <input id="skey" placeholder="Publishable ya anon key">
+    <input id="mail" type="email" placeholder="Email">
+    <input id="pass" type="password" placeholder="Password">
+    <button id="login" class="main">Login aur Sync</button>
+    <p id="cloud" style="font-size:13px">Cloud se juda nahi hai.</p>
+  </section>
+  <section>
+    <h3>🧠 Gemini AI & Backup</h3>
+    <input id="key" type="password" placeholder="Gemini API key" autocomplete="off">
+    <input id="model" value="gemini-3.8-flash" aria-label="Model">
+    <button id="export">Backup Download (.json)</button>
+    <input id="import" type="file" accept=".json">
+  </section>
+</div>
+
+<nav>
+  <button class="on">💬 Chat</button>
+  <button>🛠️ Banao</button>
+  <button>🐙 GitHub</button>
+  <button>🤖 Mantri</button>
+  <button>⚙️ Settings</button>
+</nav>
+
+<script>
+const $=id=>document.getElementById(id);
+let extra=[],repoFilesCache=[],currentBranch="main",editingFileSha="";
+
+function notify(msg){
+  const toast=$("appToast");
+  if(!toast)return;
+  toast.textContent=msg;
+  toast.style.opacity="1";
+  clearTimeout(toast._t);
+  toast._t=setTimeout(()=>{toast.style.opacity="0"},3500);
+}
+
+// --- GITHUB REST API HELPER ---
+function ghHeaders(){
+  const t=$("token").value.trim();
+  if(!t)throw new Error("Settings mein GitHub Token dalein.");
+  return {Authorization:"Bearer "+t,"Content-Type":"application/json","Accept":"application/vnd.github+json"};
+}
+function activeRepo(){
+  return ($("ghRepoList").value||$("repo").value).trim();
+}
+function updateRepoBadge(){
+  const r=activeRepo();
+  $("activeRepoBadge").textContent=r?(r+" ["+currentBranch+"]"):"No Repo";
+}
+async function ghApi(endpoint,opt={}){
+  const url=endpoint.startsWith("http")?endpoint:"https://api.github.com"+endpoint;
+  const r=await fetch(url,{...opt,cache:"no-store",headers:{...ghHeaders(),...(opt.headers||{})}});
+  if(r.status===204)return null;
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error("GitHub ("+r.status+"): "+(d.message||"Request fail"));
+  return d;
+}
+
+async function loadAllRepos(){
+  const listEl=$("ghRepoList");
+  listEl.innerHTML='<option value="">Loading repos...</option>';
+  const repos=await ghApi("/user/repos?per_page=100&sort=updated");
+  const saved=$("repo").value.trim();
+  listEl.replaceChildren(...repos.map(r=>new Option((r.private?"🔒 ":"🌐 ")+r.full_name,r.full_name)));
+  if(saved&&repos.some(r=>r.full_name===saved))listEl.value=saved;
+  else if(repos.length){listEl.value=repos[0].full_name;$("repo").value=repos[0].full_name;}
+  updateRepoBadge();
+  await loadBranches();
+  await loadRepoTree();
+}
+
+async function createNewRepo(name,isPrivate=false,desc="Created by Mantrimandal AI"){
+  const clean=name.trim().replace(/[^a-zA-Z0-9._-]+/g,"-");
+  if(!clean)throw new Error("Repo ka sahi naam likhein.");
+  const d=await ghApi("/user/repos",{method:"POST",body:JSON.stringify({name:clean,private:isPrivate,description:desc,auto_init:true})});
+  $("repo").value=d.full_name;
+  push();
+  await loadAllRepos();
+  $("ghRepoList").value=d.full_name;
+  currentBranch=d.default_branch||"main";
+  updateRepoBadge();
+  return d;
+}
+
+async function enableGitHubPages(){
+  const r=activeRepo();if(!r)throw new Error("Pehle repo chunein.");
+  try{
+    const d=await ghApi("/repos/"+r+"/pages",{method:"POST",body:JSON.stringify({source:{branch:currentBranch,path:"/"}})});
+    $("ghPagesUrl").textContent="✅ Live URL: "+d.html_url;
+  }catch(e){
+    const info=await ghApi("/repos/"+r+"/pages").catch(()=>null);
+    if(info?.html_url)$("ghPagesUrl").textContent="🌐 Pehle se Live hai: "+info.html_url;
+    else throw e;
+  }
+}
+
+async function loadBranches(){
+  const r=activeRepo();if(!r)return;
+  const branches=await ghApi("/repos/"+r+"/branches");
+  const sel=$("ghBranchList");
+  sel.replaceChildren(...branches.map(b=>new Option(b.name,b.name)));
+  if(branches.some(b=>b.name===currentBranch))sel.value=currentBranch;
+  else if(branches.length){currentBranch=branches[0].name;sel.value=currentBranch;}
+  updateRepoBadge();
+}
+async function createBranch(){
+  const r=activeRepo(),nb=$("ghNewBranch").value.trim().replace(/[^a-zA-Z0-9._/-]+/g,"-");
+  if(!r||!nb)return say("Repo aur nayi branch ka naam likhein.");
+  const refData=await ghApi("/repos/"+r+"/git/ref/heads/"+encodeURIComponent(currentBranch));
+  await ghApi("/repos/"+r+"/git/refs",{method:"POST",body:JSON.stringify({ref:"refs/heads/"+nb,sha:refData.object.sha})});
+  currentBranch=nb;$("ghNewBranch").value="";
+  await loadBranches();
+  say("✅ Nayi branch ban gayi: "+nb);
+}
+
+async function loadRepoTree(){
+  const r=activeRepo();if(!r)return;
+  const sub=$("ghPathFilter").value.trim().replace(/^\/+|\/+$/g,"");
+  const listEl=$("ghFileList");
+  listEl.innerHTML='<div class="item-row"><span>Loading files...</span></div>';
+  try{
+    const items=await ghApi("/repos/"+r+"/contents/"+encodeURI(sub)+"?ref="+encodeURIComponent(currentBranch));
+    const arr=Array.isArray(items)?items:[items];
+    repoFilesCache=arr.map(x=>x.path);
+    listEl.innerHTML="";
+    if(sub){
+      const upRow=document.createElement("div");upRow.className="item-row";
+      upRow.innerHTML='<span>⬆️ .. (Peeche jayein)</span>';
+      upRow.onclick=()=>{const parts=sub.split("/");parts.pop();$("ghPathFilter").value=parts.join("/");loadRepoTree();};
+      listEl.append(upRow);
+    }
+    arr.sort((a,b)=>(b.type==="dir")-(a.type==="dir")||a.name.localeCompare(b.name));
+    for(const item of arr){
+      const row=document.createElement("div");row.className="item-row";
+      const label=document.createElement("span");
+      label.textContent=(item.type==="dir"?"📁 ":"📄 ")+item.name;
+      label.style.cursor="pointer";
+      label.onclick=()=>item.type==="dir"?($("ghPathFilter").value=item.path,loadRepoTree()):openFileViewer(item.path);
+      const delBtn=document.createElement("button");delBtn.className="sm danger";delBtn.textContent="🗑️";
+      let dsure=0;
+      delBtn.onclick=()=>{
+        if(Date.now()-dsure>3000){
+          dsure=Date.now();
+          delBtn.textContent="Pakka?";
+          setTimeout(()=>{delBtn.textContent="🗑️"},3000);
+          return;
+        }
+        deleteGitHubFile(item.path,item.sha);
+      };
+      row.append(label,delBtn);
+      listEl.append(row);
+    }
+  }catch(e){
+    listEl.innerHTML='<div class="item-row"><span>Folder khaali hai ya repo nahi mili.</span></div>';
+  }
+}
+
+async function readGitHubFile(path){
+  const r=activeRepo();
+  const data=await ghApi("/repos/"+r+"/contents/"+encodeURI(path)+"?ref="+encodeURIComponent(currentBranch));
+  const bin=atob(data.content.replace(/\s/g,""));
+  const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return {text:new TextDecoder().decode(bytes),sha:data.sha,path:data.path};
+}
+
+async function openFileViewer(path){
+  const f=await readGitHubFile(path);
+  editingFileSha=f.sha;
+  $("ghViewingName").textContent="📄 "+f.path;
+  $("ghViewingName").dataset.path=f.path;
+  $("ghFileContent").value=f.text;
+  $("ghFileViewer").hidden=false;
+}
+
+async function deleteGitHubFile(path,sha){
+  const r=activeRepo();
+  await ghApi("/repos/"+r+"/contents/"+encodeURI(path),{method:"DELETE",body:JSON.stringify({message:"Delete "+path,sha,branch:currentBranch})});
+  say("🗑️ File delete ho gayi: "+path);
+  notify("🗑️ File delete ho gayi: "+path);
+  await loadRepoTree();
+}
+
+async function uploadBinaryAssets(){
+  const r=activeRepo(),files=$("ghAssetFile").files;
+  if(!r||!files.length)return notify("Pehle repo aur file chunein.");
+  const folder=$("ghAssetFolder").value.trim().replace(/^\/+|\/+$/g,"");
+  for(const file of files){
+    const path=(folder?folder+"/":"")+file.name;
+    const buf=await file.arrayBuffer();
+    const bytes=new Uint8Array(buf);
+    let bin="";for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
+    const b64=btoa(bin);
+    const old=await ghApi("/repos/"+r+"/contents/"+encodeURI(path)+"?ref="+encodeURIComponent(currentBranch)).catch(()=>null);
+    await ghApi("/repos/"+r+"/contents/"+encodeURI(path),{
+      method:"PUT",
+      body:JSON.stringify({message:"Upload asset: "+path,content:b64,sha:old?.sha,branch:currentBranch})
+    });
+    say("✅ Asset upload ho gaya: "+path);
+  }
+  $("ghAssetFile").value="";
+  await loadRepoTree();
+}
+
+async function loadCommitHistory(){
+  const r=activeRepo();if(!r)return;
+  const commits=await ghApi("/repos/"+r+"/commits?sha="+encodeURIComponent(currentBranch)+"&per_page=15");
+  const listEl=$("ghCommitList");listEl.innerHTML="";
+  for(const c of commits){
+    const row=document.createElement("div");row.className="item-row";
+    const span=document.createElement("span");
+    const dt=new Date(c.commit.author.date).toLocaleString();
+    span.textContent=c.sha.slice(0,7)+" — "+c.commit.message+" ("+dt+")";
+    const btn=document.createElement("button");btn.className="sm";btn.textContent="⏪ Restore";
+    btn.onclick=()=>rollbackToCommit(c.sha);
+    row.append(span,btn);listEl.append(row);
+  }
+}
+
+async function rollbackToCommit(commitSha){
+  const r=activeRepo();
+  const commit=await ghApi("/repos/"+r+"/git/commits/"+commitSha);
+  const newCommit=await ghApi("/repos/"+r+"/git/commits",{
+    method:"POST",
+    body:JSON.stringify({message:"Rollback to "+commitSha.slice(0,7),tree:commit.tree.sha,parents:[commitSha]})
+  });
+  await ghApi("/repos/"+r+"/git/refs/heads/"+encodeURIComponent(currentBranch),{
+    method:"PATCH",
+    body:JSON.stringify({sha:newCommit.sha,force:true})
+  });
+  say("⏪ Repo ko purane commit ("+commitSha.slice(0,7)+") par wapas kar diya gaya!");
+  await loadRepoTree();
+}
+
+async function loadIssues(){
+  const r=activeRepo();if(!r)return;
+  const issues=await ghApi("/repos/"+r+"/issues?state=open");
+  const listEl=$("ghIssueList");listEl.innerHTML="";
+  if(!issues.length){listEl.innerHTML='<div class="item-row"><span>Koi open issue nahi hai.</span></div>';return;}
+  for(const is of issues){
+    const row=document.createElement("div");row.className="item-row";
+    const span=document.createElement("span");span.textContent="#"+is.number+" "+is.title;
+    const solveBtn=document.createElement("button");solveBtn.className="sm main";solveBtn.textContent="🤖 Solve";
+    solveBtn.onclick=()=>{
+      $("task").value="GitHub Issue #"+is.number+" solve karo: "+is.title+(is.body?"\nDetails: "+is.body:"");
+      tabs[1].click();
+    };
+    const closeBtn=document.createElement("button");closeBtn.className="sm";closeBtn.textContent="✓";
+    closeBtn.onclick=async()=>{await ghApi("/repos/"+r+"/issues/"+is.number,{method:"PATCH",body:JSON.stringify({state:"closed"})});loadIssues();};
+    row.append(span,solveBtn,closeBtn);listEl.append(row);
+  }
+}
+
+// --- AI ROUTING & TOOLS ---
+async function route(t){
+  extra=[["Supabase",/supabase|database|login/i],["Gemini API",/gemini|chatbot|\bAI\b/i],["Animation",/animat/i],["Marketing",/landing|marketing|promo|advert/i],["GitHub Master",/github|repo|commit|push|file|branch|issue/i]].filter(x=>x[1].test(t)).map(x=>x[0]);
+  const own=db.agents.some(a=>!["Code Mantri","Design Mantri","3D Game Mantri"].includes(a.name));
+  let name=own?null:/\b3d\b|three\.?js/i.test(t)?"3D Game Mantri":/landing|design|poster|portfolio|sundar/i.test(t)?"Design Mantri":/calculator|chess|excel|\bapp\b|\btool\b|bill|todo/i.test(t)?"Code Mantri":null;
+  if(!name){needKey();name=(await ask("Tum Pradhan Mantri ho. Neeche diye mantriyon mein se kaam ke liye sabse sahi ek ka sirf naam likho.\n"+db.agents.map(a=>a.name+": "+a.role).join("\n"),t)).trim()}
+  const i=db.agents.findIndex(a=>name.includes(a.name));
+  return Math.max(i,0);
+}
+
+const BASE=`Tum ek expert AI software architect ho. Mobile-first, clean aur error-free code likho. localStorage, alert aur form submit use mat karo.
+ACTIONS (Jab user order de to in tags ka istemal karo):
+1. Nayi GitHub repo banane ke liye sabse upar likho:
+NEW_REPO: repo-name
+2. Purani file padhne ke liye (agar code pehle se nahi diya gaya) sirf ye likho:
+READ_FILE: path/filename.ext
+3. Files ko GitHub par save karne ke liye har file ke upar likho:
+FILE: path/filename.ext
+\`\`\`lang
+...complete code...
+\`\`\`
+4. Agar koi galti sudhari ho to aakhir mein likho:
+SABAK: <chhota niyam>`;
+
+let db={agents:[{name:"Code Mantri",role:"Tum senior web developer ho.",lessons:[]},{name:"Design Mantri",role:"Tum UI designer aur developer ho. Saaf, sundar, padhne mein aasaan design banao.",lessons:[]},{name:"3D Game Mantri",role:"Tum Three.js game developer ho. Touch controls aur speed ka dhyan rakho.",lessons:[]}],library:[],calls:{},chats:[],chatSessions:[],currentSessionId:""};
+let canSave=true,code="",filesToPush=[],task="",agent=0,sabak="",busy=false;
+
+function store(){push();}
+function say(t){const p=document.createElement("p");p.textContent=t;$("log").append(p);p.scrollIntoView({block:"nearest"})}
+const today=()=>new Date().toDateString();
+
+function getCurrentSession(){
+  if(!Array.isArray(db.chatSessions))db.chatSessions=[];
+  if(!db.chatSessions.length){
+    const initialMsgs=Array.isArray(db.chats)&&db.chats.length?db.chats:[];
+    const initialId="sess_"+Date.now();
+    db.chatSessions.push({
+      id:initialId,
+      title:initialMsgs.length?"Pehle ki Chat":"Mukhya Samvaad",
+      messages:initialMsgs,
+      updated_at:Date.now()
+    });
+    db.currentSessionId=initialId;
+  }
+  let s=db.chatSessions.find(x=>x.id===db.currentSessionId);
+  if(!s){
+    s=db.chatSessions[0];
+    db.currentSessionId=s.id;
+  }
+  return s;
+}
+
+function norm(){
+  db.skills??=[{name:"Mobile-first",text:"Chhoti screen pehle, bade buttons."}];
+  db.projects??=[];
+  db.chats??=[];
+  db.chatSessions??=[];
+  db.currentSessionId??="";
+  getCurrentSession();
+}
+
+function pack(){
+  const P={
+  "Design":"Vishay ke hisab se rang aur font chuno, ghisa-pita template nahi. 4-6 rang, zyada se zyada 2 font. Ek hi cheez khaas, baaki saada.",
+  "Suvidha":"Sahi button aur label. Focus saaf dikhe. Zoom aur paste band mat karo. Error ke saath theek karne ka tareeka. Mitane par Undo ya confirm (confirm() nahi). Lamba ya khaali text layout na tode.",
+  "Code":"Code chhote saaf functions mein. Har input jaancho, khaali aur galat bhi. Hisaab mein decimal ka dhyan. Button do baar dabne par gadbad na ho. Jawab dene se pehle har feature dimaag mein chalao.",
+  "Suraksha":"User ka text textContent se dikhao. eval mat use karo. Code mein key ya password kabhi mat likho. Bahari script sirf cdnjs se, tay version ke saath.",
+  "3D Game":"Delta time se chaal. Har ungli ka alag pointerId. Takkar ka aakaar dikhne wale aakaar jaisa. Geometry dobara istemal karo aur hatne par dispose. Restart sab kuch reset kare. Dushman rukawat mein na phanse.",
+  "GitHub Master":"Multi-file projects ko alag-alag clean files (FILE: index.html, FILE: style.css, FILE: app.js) mein baant kar do. Agar user nayi repo banane ko kahe to NEW_REPO: naam likho."};
+  Object.assign(P,{
+  "Supabase":"Har table par RLS aur sirf apni row wali policy. Code mein sirf publishable key, secret kabhi nahi. SQL alag se do. Har request ka error dikhao.",
+  "Gemini API":"REST generateContent istemal karo, model gemini-3.8-flash, key x-goog-api-key header mein. 429 aur 503 par saaf message aur ruk kar dobara koshish.",
+  "Animation":"Sirf transform aur opacity hilao. 150-300ms, naram easing. prefers-reduced-motion maano.",
+  "Marketing":"Pehli screen par saaf batao kya milta hai aur kiske liye. Ek hi mukhya button. Seedhi bhasha."});
+  for(const [name,text] of Object.entries(P)){const k=db.skills.find(k=>k.name===name);if(!k)db.skills.push({name,text});else if(name==="Gemini API")k.text=text}
+  const give={"Code Mantri":["Code","Suraksha","Suvidha","GitHub Master"],"Design Mantri":["Design","Suvidha"],"3D Game Mantri":["3D Game","Code","GitHub Master"]};
+  for(const a of db.agents)if(give[a.name]&&!a.pack){a.skills=[...new Set([...(a.skills||[]),...give[a.name]])];a.pack=1}
+}
+norm();pack();
+
+function showCount(){$("count").textContent="API calls: "+(db.calls[today()]||0)}
+function list(sel=0){$("agent").replaceChildren(...db.agents.map((a,i)=>new Option(a.name+" ("+a.lessons.length+" sabak)",i)));$("agent").value=sel;fill()}
+function fill(){const a=db.agents[$("agent").value];$("name").value=a.name;$("role").value=a.role;$("lessons").value=a.lessons.join("\n");
+$("ticks").replaceChildren(...db.skills.map(k=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.value=k.name;c.checked=!!a.skills?.includes(k.name);l.style.display="block";l.append(c,k.name);return l}))}
+const words=t=>new Set(t.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(w=>w.length>2));
+function like(a,b){const x=words(a),y=words(b),n=[...x].filter(w=>y.has(w)).length;return n/(x.size+y.size-n||1)}
+
+async function ask(system,text,silent=false){
+  const main=$("model").value.trim(),lite="gemini-3.5-flash-lite";
+  const hard=$("big").checked||/chess|excel|game|3d|chatbot|tracker|database|supabase|github|repo/i.test(text);
+  const models=[...new Set(hard?[main,lite]:[lite,main])];
+  let r;
+  for(const model of models){
+    const url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent";
+    if(!silent)say("🧠 Model: "+model);
+    for(const wait of [5,15,30,0]){
+      db.calls={[today()]:(db.calls[today()]||0)+1};store();showCount();
+      r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":$("key").value.trim()},
+        body:JSON.stringify({system_instruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text}]}]})});
+      if((r.status!==503&&r.status!==500)||!wait)break;
+      if(!silent)say("⏳ Model vyast hai, "+wait+"s mein dobara...");
+      await new Promise(ok=>setTimeout(ok,wait*1000));
+    }
+    if(![429,500,503,404].includes(r.status))break;
+    if(model!==models.at(-1)&&!silent)say("↪️ "+model+" nahi chala, doosra model try kar raha hoon.");
+  }
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(r.status===429?"Free limit khatam. Thodi der baad chalayein.":d.error?.message||"Request fail ("+r.status+")");
+  const c=d.candidates?.[0];
+  if(c?.finishReason==="MAX_TOKENS")throw new Error("Jawab adhoora kat gaya. Kaam chhota karein.");
+  const out=(c?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||"").join("");
+  if(!out)throw new Error("Model ne khaali jawab diya.");
+  return out;
+}
+
+async function pushFilesToGitHub(fileList){
+  const repo=activeRepo(),token=$("token").value.trim();
+  if(!repo||!token){say("⚠️ GitHub par save karne ke liye Settings mein Repo aur Token dalein.");return false;}
+  let okCount=0;
+  for(const item of fileList){
+    const cleanPath=item.path.replace(/^\/+/,"");
+    const url="https://api.github.com/repos/"+repo+"/contents/"+encodeURI(cleanPath);
+    const headers=ghHeaders();
+    say("🚀 GitHub ["+repo+" ("+currentBranch+")] par bhej raha hoon: "+cleanPath);
+    const old=await fetch(url+"?ref="+encodeURIComponent(currentBranch),{headers,cache:"no-store"});
+    const sha=old.ok?(await old.json()).sha:undefined;
+    const content=btoa(Array.from(new TextEncoder().encode(item.content),b=>String.fromCharCode(b)).join(""));
+    const r=await fetch(url,{method:"PUT",headers,body:JSON.stringify({message:"Mantrimandal: "+cleanPath,content,sha,branch:currentBranch})});
+    if(r.ok){okCount++;say("✅ Saved: "+cleanPath);}
+    else{const errData=await r.json().catch(()=>({}));say("❌ GitHub fail ("+cleanPath+"): "+(errData.message||r.status));}
+  }
+  if(okCount>0)await loadRepoTree().catch(()=>{});
+  return okCount>0;
+}
+
+function extractFiles(raw){
+  const extracted=[];
+  const re=/FILE:\s*([^\n\r`]+)\s*\n
